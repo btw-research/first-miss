@@ -3,7 +3,8 @@
 Run with Python 3.11 or newer, using the standard library.
     python3 -BS experiments/grid.py
     python3 -BS experiments/grid.py --sweep
-Optional comparison with the packages pinned in video_processors.py
+    python3 -BS experiments/grid.py --sweep --csv sweep.csv
+Optional comparison with the packages pinned in src/video_processors.py
     HF_HUB_OFFLINE=1 python3 -B experiments/grid.py --qwen --sweep
 
 Counts are lengths, positions and source IDs are zero-based. Input and output
@@ -11,116 +12,24 @@ both include their endpoints. No inference, weights, or external media.
 """
 import argparse
 from collections import Counter
+import csv
 from fractions import Fraction
-from math import gcd
+import json
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cadence import nearest_certificate, recover_mixed
-
-
-def check(condition, message):
-    if not condition:
-        raise AssertionError(message)
-
-
-def exact_id(inputs, outputs, i):
-    """Evaluate the endpoint grid with integer division and ties to even."""
-    if not all(type(value) is int for value in (inputs, outputs, i)):
-        raise TypeError("integer lengths and position required")
-    if not (2 <= outputs <= inputs and 0 <= i < outputs):
-        raise ValueError("expected 2 <= outputs <= inputs and 0 <= i < outputs")
-    n, k = inputs - 1, outputs - 1
-    a, r = divmod(i * n, k)
-    return a + int(2 * r > k or (2 * r == k and a % 2 == 1))
-
-
-def compare_ids(inputs, outputs, ids):
-    """Compare every source ID to the exact grid, returning (slot, expected, actual)."""
-    if type(outputs) is not int or outputs < 2:
-        raise ValueError("at least two outputs required")
-    if len(ids) != outputs:
-        raise ValueError("supply exactly one source ID per logical output")
-    differences = []
-    for i, actual in enumerate(ids):
-        expected = exact_id(inputs, outputs, i)
-        if actual != expected:
-            differences.append((i, expected, actual))
-    return differences
-
-
-def probe_tie(inputs, outputs, suspect):
-    """Choose three parity probes including one specified half-integer tie.
-
-    The proposal samples [0, inputs-1] at outputs equally spaced positions,
-    with exact nearest-even rounding. Endpoints and the origin are trusted.
-    The competing class contains all affine floor and nearest-even traces.
-    One may also admit any other maps whose parity differs at suspect.
-
-    The caller supplies the location, e.g. from an independent numerical
-    implementation. There is no search for unknown corruption here.
-    """
-    if not all(type(t) is int for t in (inputs, outputs, suspect)):
-        raise TypeError("integer lengths and position required")
-    if not 2 <= outputs <= inputs or not 0 < suspect < outputs - 1:
-        raise ValueError("expected 2 <= outputs <= inputs and an interior position")
-    ties = gcd(inputs - 1, outputs - 1)
-    step = (outputs - 1) // ties
-    if ties < 3 or step % 2:
-        raise ValueError("proposal needs at least three half-integer ties")
-    first = step // 2
-    j, residue = divmod(suspect - first, step)
-    if residue:
-        raise ValueError("suspect is not a tie")
-    # Keep the initial triple if possible. Otherwise keep two initial
-    # probes and put the suspected tie last, preserving alternation.
-    order = (0, 1, 2) if j < 3 else ((1, 2, j) if j % 2 else (0, 1, j))
-    return {first + step * s: 0 for s in order}
-
-
-def simulated_ids(inputs, outputs):
-    """A binary64 step followed by binary64 products and even rounding."""
-    step = (inputs - 1) / (outputs - 1)
-    return [round(i * step) for i in range(outputs - 1)] + [inputs - 1]
-
-
-def fits(ids, *, even):
-    """Exact feasibility by eliminating the common intercept.
-
-    For i < j the admissible slope lies between (y_j-y_i +/- 1)/(j-i).
-    Endpoints are excluded for floor. Nearest even admits equality only
-    when both IDs are even. Intersect by integer cross-products.
-    """
-    low = high = None
-    for j in range(1, len(ids)):
-        for i in range(j):
-            d, rise = j - i, ids[j] - ids[i]
-            excluded = not even or bool((ids[i] | ids[j]) & 1)
-            lo, hi = rise - 1, rise + 1
-            if low is None or lo * low[1] > low[0] * d:
-                low = (lo, d, excluded)
-            elif lo * low[1] == low[0] * d and excluded:
-                low = (lo, d, True)
-            if high is None or hi * high[1] < high[0] * d:
-                high = (hi, d, excluded)
-            elif hi * high[1] == high[0] * d and excluded:
-                high = (hi, d, True)
-            gap = low[0] * high[1] - high[0] * low[1]
-            if gap > 0 or (gap == 0 and (low[2] or high[2])):
-                return False
-    return True
-
-
-def accepts(plan, read):
-    return all(read(i) == bit for i, bit in plan.items())
-
-
-def strategy(inputs, outputs):
-    return nearest_certificate(
-        outputs - 1, Fraction(inputs - 1, outputs - 1), 0,
-        origin=0, total=inputs - 1,
-    )
+from src.cadence import nearest_certificate, recover_mixed
+from src.grid import (
+    accepts,
+    check,
+    compare_ids,
+    exact_id,
+    fits,
+    probe_tie,
+    simulated_ids,
+    strategy,
+)
 
 
 def case(processor=None):
@@ -136,7 +45,7 @@ def case(processor=None):
 
         print("Binary64 simulation, 67 inputs, 61 outputs")
     else:
-        from video_processors import patches
+        from src.video_processors import patches
 
         read, audit = patches(processor, 67, 61, report=(25, 35, 55))
         print("Qwen3-VL packed pixels, 67 inputs, 61 logical outputs")
@@ -172,9 +81,15 @@ def case(processor=None):
     print("Negative control changes ID 38 to 39 at slot 35. Both probe sets accept.")
 
 
-def sweep(processor=None):
-    """Enumerate all 2 <= output count <= input count <= 129."""
+def sweep(processor=None, *, csv_path=None):
+    """Enumerate all 2 <= output count <= input count <= 129.
+
+    CSV rows follow increasing input count, then output count. Three aligned
+    JSON arrays give changed slots and their exact and actual IDs. Exact grids
+    skip the original probes, so their acceptance field reads "skipped".
+    """
     totals = Counter()
+    rows = []
     for inputs in range(2, 130):
         if processor is not None:
             from transformers.video_utils import VideoMetadata
@@ -183,29 +98,46 @@ def sweep(processor=None):
             ids = simulated_ids(inputs, outputs)
             if processor is not None:
                 real = processor.sample_frames(meta, num_frames=outputs).tolist()
+                check(isinstance(real, list) and len(real) == outputs
+                      and all(type(i) is int for i in real),
+                      (inputs, outputs, "expected one integer ID per output"))
                 check(ids == real, (inputs, outputs, "sample_frames changed"))
             exact = [exact_id(inputs, outputs, i) for i in range(outputs)]
             if ids == exact:
                 totals["exact"] += 1
+                if csv_path is not None:
+                    rows.append((inputs, outputs, "exact", "[]", "[]", "[]", "skipped"))
                 continue
             changed = [i for i in range(outputs) if ids[i] != exact[i]]
             old = strategy(inputs, outputs)
             hit = accepts(old, lambda i: ids[i] % 2)
             if fits(ids, even=False):
-                totals["other floor"] += 1
+                group = "other floor"
                 check(not hit, (inputs, outputs, "accepted another floor word"))
-                continue
-            check(not fits(ids, even=True), "unexpected nearest-even-only fit")
-            totals["outside"] += 1
-            totals["outside accepted"] += int(hit)
-            for i in changed:
-                trial = probe_tie(inputs, outputs, i)
-                check(i in trial and len(trial) == len(old) == 3, "probe count")
-                check(accepts(trial, lambda j: exact[j] % 2), "proposal rejected")
-                check(not accepts(trial, lambda j: ids[j] % 2), "alternative accepted")
-            print(inputs, outputs, "changed", changed, "original accepts", hit)
+            else:
+                check(not fits(ids, even=True), "unexpected nearest-even-only fit")
+                group = "outside"
+                totals["outside accepted"] += int(hit)
+                for i in changed:
+                    trial = probe_tie(inputs, outputs, i)
+                    check(i in trial and len(trial) == len(old) == 3, "probe count")
+                    check(accepts(trial, lambda j: exact[j] % 2), "proposal rejected")
+                    check(not accepts(trial, lambda j: ids[j] % 2), "alternative accepted")
+                print(inputs, outputs, "changed", changed, "original accepts", hit)
+            totals[group] += 1
+            if csv_path is not None:
+                rows.append((inputs, outputs, group, json.dumps(changed),
+                             json.dumps([exact[i] for i in changed]),
+                             json.dumps([ids[i] for i in changed]), json.dumps(hit)))
     check(totals == {"exact": 8108, "other floor": 138, "outside": 10,
                      "outside accepted": 8}, totals)
+    if csv_path is not None:
+        check(len(rows) == 8256, "incomplete sweep export")
+        with Path(csv_path).open("x", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow(("inputs", "outputs", "class", "changed_slots",
+                             "exact_ids", "actual_ids", "original_accepts"))
+            writer.writerows(rows)
     print("8256 grids. 8108 exact, 138 other floor, 10 outside, 8 of those accepted.")
     print("Selecting a known differing tie rejects all 10 outside cases.")
 
@@ -213,8 +145,15 @@ def sweep(processor=None):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--sweep", action="store_true", help="run all 8256 small grids")
+    p.add_argument("--csv", type=Path, metavar="PATH",
+                   help="write every --sweep result to a new CSV file")
     p.add_argument("--qwen", action="store_true", help="compare with Transformers on CPU")
     args = p.parse_args()
+    if args.csv is not None:
+        if not args.sweep:
+            p.error("--csv requires --sweep")
+        if args.csv.exists():
+            p.error(f"refusing to overwrite {args.csv}")
     if sys.float_info.radix != 2 or sys.float_info.mant_dig != 53:
         raise SystemExit("Use a Python build with binary64 floats")
     if not __debug__:
@@ -224,7 +163,7 @@ def main():
         import numpy
         import torch
         import transformers
-        from video_processors import Qwen3VLVideoProcessor
+        from src.video_processors import Qwen3VLVideoProcessor
 
         torch.set_num_threads(1)
         print("NumPy", numpy.__version__, "torch", torch.__version__,
@@ -232,7 +171,7 @@ def main():
         processor = Qwen3VLVideoProcessor(fps=None)
     case(processor)
     if args.sweep:
-        sweep(processor)
+        sweep(processor, csv_path=args.csv)
 
 
 if __name__ == "__main__":

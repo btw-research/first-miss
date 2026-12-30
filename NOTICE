@@ -4,10 +4,11 @@ Copyright 2026 Nick Oak
 Software
 
 PolyForm Noncommercial License 1.0.0 applies to the original software in
-cadence.py, video_processors.py, experiments/ and mapping/, including
-Lean proofs, verification scripts, build and replay configuration and
-the theorem inventory. It also applies to .gitignore and code snippets
-wherever they appear. See LICENSE for the full terms.
+src/, examples/, experiments/, tests/, formal/, cadence.py and
+video_processors.py, including Lean proofs, verification scripts,
+build and replay configuration and the theorem inventory. It also
+applies to .gitignore and code snippets wherever they appear.
+See LICENSE for the full terms.
 
 This software is source-available. Permitted purposes include any
 noncommercial purpose and use by any charitable organization, educational
@@ -27,12 +28,13 @@ Keep private information out of the public issue.
 
 Exposition
 
-Original writing in README.md, PROOF-MAP.md and the summaries in
-docs/runs/ is available under Creative Commons Attribution 4.0
-International (CC BY 4.0). You may share and adapt it, including
-commercially. Credit Nick Oak, retain the supplied attribution and
-license information, link to the source and license, and indicate
-any changes. Code snippets remain under the software terms above.
+Original writing in README.md, APPLICATIONS.md, AGENTS.md,
+docs/PROOF-MAP.md and the summaries and measurement tables in evidence/ are available
+under Creative Commons Attribution 4.0 International (CC BY 4.0).
+You may share and adapt it, including commercially. Credit Nick Oak,
+retain the supplied attribution and license information, link to the
+source and license, and indicate any changes. Code snippets remain
+under the software terms above.
 
 Source  https://github.com/btw-research/first-miss
 Terms   https://creativecommons.org/licenses/by/4.0/
@@ -42,7 +44,7 @@ Prior work and dependencies
 These grants cover only rights held by the licensor. References and
 third-party materials retain their existing rights and terms. Python,
 NumPy, PyTorch, torchvision, Transformers, Lean, Lake, mathlib and the
-other dependencies identified by mapping/lake-manifest.json retain
+other dependencies identified by formal/lake-manifest.json retain
 their own licenses. This repository contains dependency references
 without bundled copies of those packages or any model weights.
 The grants leave existing rights in prior work intact.
