@@ -1,0 +1,2 @@
+324 short-word feasibility checks passed
+4257 placements checked by exact rational arithmetic

@@ -1,0 +1,17 @@
+NumPy 2.4.4 torch 2.11.0 Transformers 5.27.1
+Qwen3-VL packed pixels, 67 inputs, 61 logical outputs
+Output 55, exact 60, step-by-step 61. IDs at 25, 35, 55 are 28, 38, 61.
+Probes 5 15 25 accept both. Probes 15 25 55 accept only the exact grid.
+Mixed reader outside its promise disagrees at outputs 15 and 35.
+67 61 changed [55] original accepts True
+78 71 changed [55] original accepts True
+89 81 changed [55] original accepts True
+100 91 changed [55] original accepts True
+109 105 changed [91] original accepts True
+111 101 changed [55, 95] original accepts True
+117 57 changed [7] original accepts False
+117 113 changed [14] original accepts False
+122 111 changed [55, 95] original accepts True
+127 109 changed [105] original accepts True
+8256 grids. 8108 exact, 138 other floor, 10 outside, 8 of those accepted.
+Selecting a known differing tie rejects all 10 outside cases.

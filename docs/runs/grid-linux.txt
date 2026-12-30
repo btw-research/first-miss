@@ -1,0 +1,46 @@
+NumPy 2.4.4 torch 2.11.0+cpu Transformers 5.5.0
+Qwen3-VL packed pixels, 67 inputs, 61 logical outputs
+Slot 25 decoded RGB (0, 28, 0) -> ID 28, metadata 28.
+Slot 35 decoded RGB (0, 38, 0) -> ID 38, metadata 38.
+Slot 55 decoded RGB (255, 61, 0) -> ID 61, metadata 61.
+Padding slot 61 repeats ID 66.
+Full comparison (slot, exact ID, returned ID) [(55, 60, 61)]
+Slot 55 lands at 121/2 exactly or 60.50000000000001 with a rounded step.
+Probes 5 15 25 accept both. Probes 15 25 55 accept only the exact grid.
+Separate recovery disagrees at slots [15, 35]
+Negative control changes ID 38 to 39 at slot 35. Both probe sets accept.
+67 61 changed [55] original accepts True
+78 71 changed [55] original accepts True
+89 81 changed [55] original accepts True
+100 91 changed [55] original accepts True
+109 105 changed [91] original accepts True
+111 101 changed [55, 95] original accepts True
+117 57 changed [7] original accepts False
+117 113 changed [14] original accepts False
+122 111 changed [55, 95] original accepts True
+127 109 changed [105] original accepts True
+8256 grids. 8108 exact, 138 other floor, 10 outside, 8 of those accepted.
+Selecting a known differing tie rejects all 10 outside cases.
+NumPy 2.4.4 torch 2.11.0+cpu Transformers 5.27.1
+Qwen3-VL packed pixels, 67 inputs, 61 logical outputs
+Slot 25 decoded RGB (0, 28, 0) -> ID 28, metadata 28.
+Slot 35 decoded RGB (0, 38, 0) -> ID 38, metadata 38.
+Slot 55 decoded RGB (255, 61, 0) -> ID 61, metadata 61.
+Padding slot 61 repeats ID 66.
+Full comparison (slot, exact ID, returned ID) [(55, 60, 61)]
+Slot 55 lands at 121/2 exactly or 60.50000000000001 with a rounded step.
+Probes 5 15 25 accept both. Probes 15 25 55 accept only the exact grid.
+Separate recovery disagrees at slots [15, 35]
+Negative control changes ID 38 to 39 at slot 35. Both probe sets accept.
+67 61 changed [55] original accepts True
+78 71 changed [55] original accepts True
+89 81 changed [55] original accepts True
+100 91 changed [55] original accepts True
+109 105 changed [91] original accepts True
+111 101 changed [55, 95] original accepts True
+117 57 changed [7] original accepts False
+117 113 changed [14] original accepts False
+122 111 changed [55, 95] original accepts True
+127 109 changed [105] original accepts True
+8256 grids. 8108 exact, 138 other floor, 10 outside, 8 of those accepted.
+Selecting a known differing tie rejects all 10 outside cases.

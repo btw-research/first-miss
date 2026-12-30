@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite First Miss and include the revision you used."
+type: software
+title: "First Miss"
+authors:
+  - family-names: Oak
+    given-names: Nick
+repository-code: "https://github.com/btw-research/first-miss"
+abstract: "A reproducible comparison of frame sampling rules, a synthetic pixel audit and Lean proofs about verifying rounded grids with parity observations."
+license-url: "https://polyformproject.org/licenses/noncommercial/1.0.0"
